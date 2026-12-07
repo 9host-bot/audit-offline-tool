@@ -1,90 +1,90 @@
-# 审计离线工具箱
+# Audit Offline Toolbox
 
-中文 | [English](README.en.md)
+English | [中文](README.zh-CN.md)
 
-两个审计、财务日常用得上的离线小工具：**对方科目自动生成** 和 **银行流水自动核对**。
+Two offline utilities for auditors and accountants: **automatic contra-account generation** and **bank statement reconciliation**.
 
-纯本地运行，不联网、不上传账套；原始 Excel 只读，结果另存为新文件。
+Runs entirely offline — no network calls, no ledger data ever leaves the machine. Source workbooks are opened read-only; results are written to a new file.
 
-![界面](docs/images/preview-home.png)
+![Interface](docs/images/preview-home.png)
 
-## 功能
+## Features
 
-### 对方科目自动生成
+### Contra-account generation
 
-读一份序时账，按凭证号把借贷两方配对，推出每一行的对方科目。
+Reads a journal (sequential ledger), groups entries by voucher number, matches debit against credit within each voucher, and derives the contra account for every line.
 
-- 按凭证号切分 Block，先校验借贷平衡
-- 一对一直接取对方科目；一对多按 FIFO 拆行，保证每行金额与对方相符
-- 支持「借方金额 / 贷方金额」两列，也支持「方向 + 金额」单列
-- 负数（红字）自动翻面处理
-- 借贷不平的凭证整张标错，并在「借贷不平凭证」表里给出差额与疑似原因（差额法 / 除 2 法 / 除 9 法）
+- Splits entries into blocks by voucher number and validates that debits equal credits
+- One-to-one matching takes the contra account directly; one-to-many is split row by row in FIFO order, so every row balances against its own contra account
+- Accepts two separate amount columns (debit / credit), or a single amount column plus a direction column
+- Negative (red-ink) amounts are flipped automatically
+- Vouchers that do not balance are flagged as a whole, with a dedicated sheet listing the difference and a likely cause (difference test / divide-by-2 / divide-by-9)
 
-![对方科目](docs/images/preview-counterparty.png)
+![Contra account](docs/images/preview-counterparty.png)
 
-### 银行流水自动核对
+### Bank statement reconciliation
 
-把序时账（指定银行账户）与银行流水双向勾对。
+Matches the journal for one bank account against the bank statement, in both directions.
 
-- 金额与资金方向必须一致，序时账日期允许落在银行交易日前 15 天、后 31 天
-- 日期窗口内按证据加权打分：金额唯一、同日、摘要强匹配、对方户名、流水号、期次
-- 重复金额靠期次/序号消歧，摘要里写了业务日期的可突破常规窗口
-- 组合核对：1 笔对多笔、多笔对多笔，**只在凑法唯一时采纳**，有歧义一律留人工
-- 识别银行内冲销、账内冲销、汇兑损益（无需核对）、未达账项
-- 无法识别的行单独标出，不参与计算
+- Amount and direction must agree; journal dates may fall from 15 days before to 31 days after the bank transaction date
+- Within the date window, candidate pairs are scored on evidence: unique amount, same day, strong summary match, counterparty name, serial number, sequence number
+- Repeated identical amounts are disambiguated by sequence number; an explicit business date inside the summary can override the usual window
+- Combination matching (one-to-many, many-to-many) is accepted **only when the combination is unique** — anything ambiguous is left for manual review
+- Recognises bank-side reversals, journal-side reversals, FX differences (no reconciliation needed) and outstanding items
+- Rows that cannot be interpreted are listed separately and excluded from calculation
 
-![银行流水](docs/images/preview-bank.png)
+![Bank statement](docs/images/preview-bank.png)
 
-## 使用
+## Usage
 
-### 直接运行
+### Run the executable
 
-从 [Releases](../../releases) 下载 `审计离线工具箱.exe`，双击即可。
+Download `AuditOfflineToolbox-v1.7.0.exe` from [Releases](../../releases) and double-click it.
 
-- 单文件 33 MB，**不需要装 Python，也不需要装字体**
-- 支持 Windows 10 / 11，按显示器 DPI 自动缩放
-- 支持 `.xlsx` / `.xls`
+- Single file, 33 MB — no Python installation, no fonts to install
+- Windows 10 / 11, scales automatically with the display DPI
+- Reads `.xlsx` and `.xls`
 
-### 从源码运行
+### Run from source
 
 ```bash
 pip install openpyxl xlrd pillow
 python main.py
 ```
 
-要求 Python 3.10 以上。
+Requires Python 3.10 or later.
 
-### 自检
+### Self-test
 
 ```bash
 python main.py --selftest
 ```
 
-会用 `样例数据/` 里的样例账跑一遍两个引擎，结果写到 `自检结果.txt`。
+Runs both engines against the sample workbooks in `样例数据/` and writes the log to `自检结果.txt`.
 
-## 输出说明
+## Output
 
-结果文件保存在原始 Excel 同目录，命名规则：
+Results are written to the same folder as the source workbook:
 
 ```
-原文件名_对方科目结果.xlsx
-原文件名_银行流水核对结果.xlsx
+<original name>_对方科目结果.xlsx        contra-account result
+<original name>_银行流水核对结果.xlsx     reconciliation result
 ```
 
-同名文件已存在时自动加序号，**不会覆盖原文件，也不会覆盖上一次的结果**。
+If a file with that name already exists, a numeric suffix is appended. **The source file is never modified, and previous results are never overwritten.**
 
-每份结果含：
+Each result workbook contains:
 
-| 工作表 | 内容 |
+| Sheet | Content |
 |---|---|
-| 核对汇总 | 项目/数量两列、⚠ 提醒、颜色图例 |
-| 结果明细 | 逐行状态与处理提示，首行冻结、带筛选 |
-| 借贷不平凭证 | 仅对方科目功能，列出不平凭证的差额与疑似原因 |
-| 数据错误清单 | 仅列出无法参与计算的行 |
+| 核对汇总 | Summary: item / count pairs, warnings, colour legend |
+| 结果明细 | Row-by-row status with reasoning; header frozen, filters enabled |
+| 借贷不平凭证 | Contra-account mode only: vouchers whose debits do not equal credits |
+| 数据错误清单 | Only the rows that could not be processed |
 
-行的配色：浅蓝=借方，浅红=错误，浅黄=组级一致，橙色=异常。
+Row colours: light blue = debit side, light red = error, light yellow = group-level match, orange = anomalous input.
 
-## 构建
+## Build
 
 ```bash
 pip install openpyxl xlrd pillow pyinstaller
@@ -98,52 +98,49 @@ python -m PyInstaller --noconfirm --onefile --windowed \
   main.py
 ```
 
-图标可用 `python make_icon.py` 重新生成（16/24/32/48/64 用 DIB、128/256 用 PNG，
-这样资源管理器才不会回退成默认图标）。
+The icon can be regenerated with `python make_icon.py` — sizes 16/24/32/48/64 are stored as DIB and 128/256 as PNG, otherwise Explorer falls back to a generic icon.
 
-## 项目结构
+## Project layout
 
 ```
-main.py                界面（tkinter）：首页 / 对方科目 / 银行流水
+main.py                 UI (tkinter): home / contra account / bank statement
 engine/
-  textutil.py          金额、日期、方向解析，摘要相似度、公司名归一
-  tableio.py           读表、表头识别、字段自动匹配、带配色写出
-  counterparty.py      对方科目生成
-  bank.py              银行流水核对
+  textutil.py           Amount, date and direction parsing; summary similarity; name normalisation
+  tableio.py            Workbook reading, header detection, field auto-mapping, styled output
+  counterparty.py       Contra-account generation
+  bank.py               Bank statement reconciliation
 tests/
-  make_samples.py      生成样例账
-  test_edge.py         边界情况（表头不在首行、文本金额、红字、多借多贷）
-  test_rules.py        期次消歧、摘要内日期、组合核对
-  test_nn.py           N:N 唯一组合与借贷不平诊断
+  make_samples.py       Generates the sample workbooks
+  test_edge.py          Edge cases: header not on row 1, textual amounts, red ink, many-to-many
+  test_rules.py         Sequence disambiguation, dates inside summaries, combination matching
+  test_nn.py            N:N unique combinations and unbalanced-voucher diagnostics
 assets/
-  hero.png             首页配图
-  icon.ico             程序图标（7 个尺寸）
-  fonts/               内置字体与 OFL 许可证
-样例数据/               可直接用来试跑的假账
+  hero.png              Home page artwork
+  icon.ico              Application icon (7 sizes)
+  fonts/                Bundled font and its OFL licence
+样例数据/                Synthetic ledgers ready to run against
 ```
 
-## 设计说明
+## Design notes
 
-几个有意的取舍：
+Three deliberate trade-offs:
 
-1. **一对多拆行**：一条分录对应多个对方科目时，按 FIFO 拆成多行，保证每行借贷金额相符，
-   不把多个科目并列挤在一行
-2. **组合核对加唯一性闸门**：同一金额存在两种以上凑法时直接放弃、留人工判断，不挑一个"看起来最像"的
-3. **不做子块拆分**：借贷不平的凭证整张标错，并给出差额与疑似原因，不拆成子块继续生成
+1. **One-to-many is split into rows.** When a single entry maps to several contra accounts, it is split in FIFO order so every row balances on its own, instead of cramming several accounts into one row.
+2. **Combination matching requires uniqueness.** If an amount can be composed in more than one way, the match is abandoned rather than picking the most plausible-looking combination.
+3. **No sub-block splitting.** Unbalanced vouchers are flagged as a whole, with the difference and a likely cause, instead of being split into sub-blocks and processed further.
 
-## 免责声明
+## Disclaimer
 
-工具只做机械核对，**不能替代职业判断**。
+The tool performs mechanical matching only. **It does not replace professional judgement.**
 
-- 被标为「组级一致」「组合核对」的行，是程序按合计金额推断的对应关系，需人工复核
-- 被标为「未核对」「输入异常」的行，可能是未达账项，也可能是数据本身有问题
-- 原始账簿的完整性、真实性不在本工具的检查范围内
+- Rows marked "group-level match" or "combination match" are inferred from aggregate amounts and require manual review
+- Rows marked "unreconciled" or "input error" may be outstanding items, or may indicate a problem with the data itself
+- The completeness and authenticity of the source ledgers is outside the scope of this tool
 
-用于审计、审阅或其他专业用途时，结论仍应以人工核对与职业判断为准。
+For audit, review or any other professional purpose, conclusions should rest on manual verification and professional judgement.
 
-## 许可
+## License
 
-代码采用 [MIT 许可证](LICENSE)。
+Code is released under the [MIT License](LICENSE).
 
-内置字体 Noto Sans SC 采用 SIL Open Font License 1.1，版权归 Adobe 所有，
-随包附有完整许可证：`assets/fonts/OFL.txt`。字体仅注册到当前进程，不写入系统。
+The bundled Noto Sans SC font is licensed under the SIL Open Font License 1.1, copyright Adobe. The full licence is included at `assets/fonts/OFL.txt`. The font is registered to the running process only and is never installed system-wide.
