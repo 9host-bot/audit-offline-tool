@@ -39,7 +39,7 @@
 
 ### 直接运行
 
-从 [Releases](../../releases) 下载 `审计离线工具箱.exe`，双击即可。
+从 [Releases](../../releases) 下载 `AuditOfflineTool-v1.7.0.exe`，双击即可。
 
 - 单文件 33 MB，**不需要装 Python，也不需要装字体**
 - 支持 Windows 10 / 11，按显示器 DPI 自动缩放

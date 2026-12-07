@@ -39,7 +39,7 @@ Matches the journal for one bank account against the bank statement, in both dir
 
 ### Run the executable
 
-Download `AuditOfflineToolbox-v1.7.0.exe` from [Releases](../../releases) and double-click it.
+Download `AuditOfflineTool-v1.7.0.exe` from [Releases](../../releases) and double-click it.
 
 - Single file, 33 MB — no Python installation, no fonts to install
 - Windows 10 / 11, scales automatically with the display DPI
