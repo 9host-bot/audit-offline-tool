@@ -24,6 +24,7 @@ APP_NAME = "审计离线工具箱"
 APP_VERSION = "1.8.0"
 BRAND_LINE = "本软件是免费的，如果你花钱了就被骗了"
 FOOTER_NOTE = "纯本地运行 · 不联网 · 原始文件只读"
+REPO_URL = "https://github.com/9host-bot/audit-offline-tool"
 
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
@@ -388,10 +389,79 @@ class PillButton:
         self._paint()
 
 
+def show_about(app):
+    """「关于」对话框：版本、运行环境、字体授权、仓库地址。"""
+    import platform
+    import tkinter as tk
+    import webbrowser
+
+    root = app.root
+    win = tk.Toplevel(root)
+    win.title("关于")
+    win.configure(bg=C["canvas"])
+    win.resizable(False, False)
+    win.transient(root)
+
+    head = tk.Frame(win, bg=C["nav"], height=dp(88))
+    head.pack(fill="x")
+    head.pack_propagate(False)
+    tk.Label(head, text=APP_NAME, bg=C["nav"], fg=C["on_primary"],
+             font=app.fonts.heading_md()).pack(anchor="w", padx=dp(24), pady=(dp(18), dp(0)))
+    tk.Label(head, text=f"版本 {APP_VERSION}", bg=C["nav"], fg=C["muted"],
+             font=app.fonts.caption()).pack(anchor="w", padx=dp(24), pady=(dp(2), 0))
+    tk.Frame(win, bg=C["primary"], height=dp(8)).pack(fill="x")
+
+    body = tk.Frame(win, bg=C["canvas"])
+    body.pack(fill="both", expand=True, padx=dp(24), pady=(dp(18), dp(10)))
+
+    tk.Label(body, text="对方科目自动生成 · 银行流水自动核对 · 账龄自动划分",
+             bg=C["canvas"], fg=C["ink"], font=app.fonts.body()).pack(anchor="w")
+    tk.Label(body, text="纯本地运行，不联网，不上传账套；原始 Excel 只读。",
+             bg=C["canvas"], fg=C["charcoal"], font=app.fonts.small()).pack(
+        anchor="w", pady=(dp(4), dp(16)))
+
+    tk.Frame(body, bg=C["hairline"], height=max(1, dp(1))).pack(fill="x", pady=(dp(0), dp(14)))
+
+    try:
+        tk_version = root.tk.call("info", "patchlevel")
+    except Exception:  # noqa: BLE001
+        tk_version = "—"
+    rows = [
+        ("运行环境", f"Python {platform.python_version()} · Tk {tk_version} · {platform.system()}"),
+        ("内置字体", "Noto Sans SC（SIL Open Font License 1.1）"),
+        ("许可证", "MIT License"),
+        ("仓库", REPO_URL.replace("https://", "")),
+    ]
+    grid = tk.Frame(body, bg=C["canvas"])
+    grid.pack(fill="x")
+    for i, (key, value) in enumerate(rows):
+        tk.Label(grid, text=key, bg=C["canvas"], fg=C["charcoal"], width=7, anchor="w",
+                 font=app.fonts.caption()).grid(row=i, column=0, sticky="w", pady=dp(3))
+        tk.Label(grid, text=value, bg=C["canvas"], fg=C["ink"],
+                 font=app.fonts.caption()).grid(row=i, column=1, sticky="w", pady=dp(3))
+
+    tk.Label(body, text="本软件是免费的，如果你花钱了就被骗了", bg=C["canvas"],
+             fg=C["charcoal"], font=app.fonts.caption()).pack(anchor="w", pady=(dp(16), dp(0)))
+
+    bar = tk.Frame(win, bg=C["canvas"])
+    bar.pack(fill="x", padx=dp(24), pady=(dp(0), dp(16)))
+    PillButton(bar, "关闭", win.destroy, "outline", app.fonts, 36, side="right")
+    PillButton(bar, "打开仓库", lambda: webbrowser.open(REPO_URL), "primary",
+               app.fonts, 36, side="right")
+
+    win.bind("<Escape>", lambda _e: win.destroy())
+    win.update_idletasks()
+    x = root.winfo_rootx() + (root.winfo_width() - win.winfo_width()) // 2
+    y = root.winfo_rooty() + max(dp(40), (root.winfo_height() - win.winfo_height()) // 3)
+    win.geometry(f"+{x}+{y}")
+    win.grab_set()
+    win.focus_set()
+
+
 class NavBar:
     """纯黑导航条：字标靠左，链接靠右，活动项带青蓝下划线。"""
 
-    def __init__(self, master, fonts, on_select):
+    def __init__(self, master, fonts, on_select, on_about=None):
         import tkinter as tk
         self.frame = tk.Frame(master, bg=C["nav"], height=dp(64))
         self.frame.pack(fill="x")
@@ -414,6 +484,12 @@ class NavBar:
             line.pack(fill="x", pady=(dp(6), dp(0)))
             text.bind("<Button-1>", lambda _e, k=key: on_select(k))
             self.links[key] = (text, line)
+
+        if on_about is not None:
+            about = tk.Label(right, text="关于", bg=C["nav"], fg=C["charcoal"],
+                             font=fonts.nav(), cursor="hand2")
+            about.pack(side="left", padx=(dp(30), dp(0)))
+            about.bind("<Button-1>", lambda _e: on_about())
 
     def set_active(self, key: str):
         for name, (text, line) in self.links.items():
@@ -1275,7 +1351,8 @@ class App:
         self.fonts = Type(self.root)
         self._init_styles()
 
-        self.nav = NavBar(self.root, self.fonts, lambda key: self.show(key))
+        self.nav = NavBar(self.root, self.fonts, lambda key: self.show(key),
+                          lambda: show_about(self))
         Footer(self.root, self.fonts)
 
         self.content = tk.Frame(self.root, bg=C["canvas"])
