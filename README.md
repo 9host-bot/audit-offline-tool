@@ -2,7 +2,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Two offline utilities for auditors and accountants: **automatic contra-account generation** and **bank statement reconciliation**.
+Three offline utilities for auditors and accountants: **automatic contra-account generation**, **bank statement reconciliation**, and **aging analysis**.
 
 Runs entirely offline — no network calls, no ledger data ever leaves the machine. Source workbooks are opened read-only; results are written to a new file.
 
@@ -34,6 +34,21 @@ Matches the journal for one bank account against the bank statement, in both dir
 - Rows that cannot be interpreted are listed separately and excluded from calculation
 
 ![Bank statement](docs/images/preview-bank.png)
+
+### Aging analysis
+
+Reads a receivables / payables ledger, reconstructs which open items make up the closing balance,
+and ages each of them against a base date.
+
+- Groups by account + counterparty
+- Converts debit and credit into a single signed net movement (receivable: debit − credit; payable: credit − debit), so red-ink entries become negative and are treated as collections
+- Settles collections against the **oldest** open item first (FIFO), then ages whatever remains
+- Base date is configurable (default 31 December); buckets are four annual bands or six monthly bands
+- Opening balances are either lumped into the oldest band and flagged, or carried forward from a prior-period aging schedule
+- Negative balances (collections exceeding invoicing) are kept out of the aging table and listed separately for reclassification
+- Missing dates, opening balances without a source, and near-duplicate counterparty names are all listed for manual review
+
+![Aging analysis](docs/images/preview-aging.png)
 
 ## Usage
 
@@ -69,6 +84,7 @@ Results are written to the same folder as the source workbook:
 ```
 <original name>_对方科目结果.xlsx        contra-account result
 <original name>_银行流水核对结果.xlsx     reconciliation result
+<original name>_账龄分析结果.xlsx        aging analysis result
 ```
 
 If a file with that name already exists, a numeric suffix is appended. **The source file is never modified, and previous results are never overwritten.**
@@ -83,6 +99,9 @@ Each result workbook contains:
 | 数据错误清单 | Only the rows that could not be processed |
 
 Row colours: light blue = debit side, light red = error, light yellow = group-level match, orange = anomalous input.
+
+The aging result uses its own sheets: a summary matrix (counterparty × bucket), item-level detail
+traceable to the source row, a direction-anomaly sheet, and a manual-review sheet.
 
 ## Build
 
@@ -109,11 +128,13 @@ engine/
   tableio.py            Workbook reading, header detection, field auto-mapping, styled output
   counterparty.py       Contra-account generation
   bank.py               Bank statement reconciliation
+  aging.py              Aging analysis
 tests/
   make_samples.py       Generates the sample workbooks
   test_edge.py          Edge cases: header not on row 1, textual amounts, red ink, many-to-many
   test_rules.py         Sequence disambiguation, dates inside summaries, combination matching
   test_nn.py            N:N unique combinations and unbalanced-voucher diagnostics
+  make_aging_samples.py Generates the receivables ledger sample
 assets/
   hero.png              Home page artwork
   icon.ico              Application icon (7 sizes)

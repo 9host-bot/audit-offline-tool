@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 APP_NAME = "审计离线工具箱"
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.8.0"
 BRAND_LINE = "本软件是免费的，如果你花钱了就被骗了"
 FOOTER_NOTE = "纯本地运行 · 不联网 · 原始文件只读"
 
@@ -31,7 +31,7 @@ else:
     APP_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP_DIR))
 
-from engine import bank, counterparty, tableio  # noqa: E402
+from engine import aging, bank, counterparty, tableio  # noqa: E402
 
 RES_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "assets"
 FONT_DIR = RES_DIR / "fonts"
@@ -403,7 +403,8 @@ class NavBar:
 
         right = tk.Frame(self.frame, bg=C["nav"])
         right.pack(side="right", padx=(dp(0), dp(32)))
-        for key, label in (("home", "工具箱"), ("counterparty", "对方科目生成"), ("bank", "银行流水核对")):
+        for key, label in (("home", "工具箱"), ("counterparty", "对方科目生成"),
+                   ("bank", "银行流水核对"), ("aging", "账龄自动划分")):
             holder = tk.Frame(right, bg=C["nav"])
             holder.pack(side="left", padx=(dp(26), dp(0)))
             text = tk.Label(holder, text=label, bg=C["nav"], fg=C["muted"],
@@ -783,12 +784,15 @@ class HomePage(Page):
         cards.pack(fill="x", padx=dp(32))
         cards.columnconfigure(0, weight=1, uniform="c")
         cards.columnconfigure(1, weight=1, uniform="c")
+        cards.columnconfigure(2, weight=1, uniform="c")
 
         items = (
             ("counterparty", "对方科目自动生成",
-             "按凭证把借贷两方按顺序配对，一对多按 FIFO 拆行；借贷不平的凭证整张标出并给差额原因。"),
+             "按凭证配对借贷，一对多按 FIFO 拆行；借贷不平的凭证整张标出。"),
             ("bank", "银行流水自动核对",
-             "序时账与银行流水并排核对，证据分级；重复金额、组合、冲销、未达账项分别标注。"),
+             "序时账与流水并排核对，证据分级；重复金额、组合、冲销、未达账项分别标注。"),
+            ("aging", "账龄自动划分",
+             "按往来单位逐笔还原未结算金额，算到基准日的账龄。期初、红字、方向异常分开处理。"),
         )
         for idx, (key, title, desc) in enumerate(items):
             card = Card(cards, padding=dp(18))
@@ -1055,6 +1059,180 @@ class BankPage(Page):
                        "\n".join(result.messages[:2]) + f"\n\n结果已保存到：\n{result.output_path}")
 
 
+class AgingPage(Page):
+    eyebrow = "03 · 账龄"
+    title = "账龄自动划分"
+    intro = ("按往来单位把未结算的发生额逐笔还原：先欠先还逐笔冲销，剩下的按基准日算账龄。"
+             "期初余额、红字冲减、余额方向异常分别处理。")
+
+    def __init__(self, master, app):
+        import tkinter as tk
+        from tkinter import ttk
+        super().__init__(master, app)
+
+        actions = tk.Frame(self.frame, bg=C["canvas"])
+        actions.pack(side="bottom", fill="x", padx=dp(32), pady=(dp(2), dp(8)))
+        self.log_wrap = self.make_log(self.frame, height=2)
+        self.log_wrap.pack(side="bottom", fill="x", padx=dp(32), pady=(dp(0), dp(14)))
+
+        scroll = ScrollBody(self.frame)
+        scroll.outer.pack(side="top", fill="both", expand=True, padx=dp(32), pady=(dp(12), dp(6)))
+        body = scroll.inner
+
+        card = Card(body, padding=dp(16))
+        card.pack(fill="x")
+        self.file_card = FileCard(
+            card.body, "往来明细账", "aging",
+            "支持 .xlsx / .xls。必要字段：日期、往来单位、科目名称 + 借方金额 / 贷方金额。"
+            "科目名称用来判断余额方向：应收类看借方，应付类看贷方。", self.fonts)
+        self.file_card.frame.pack(fill="x")
+
+        opt = Card(body, padding=dp(16))
+        opt.pack(fill="x", pady=(dp(12), dp(0)))
+
+        row = tk.Frame(opt.body, bg=C["canvas"])
+        row.pack(fill="x")
+        tk.Label(row, text="基准日", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small()).pack(side="left")
+        self.var_base = tk.StringVar(value=f"{datetime.now().year}-12-31")
+        tk.Entry(row, textvariable=self.var_base, relief="flat", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small(), width=12, highlightthickness=1,
+                 highlightbackground=C["divider"], highlightcolor=C["primary"],
+                 insertbackground=C["ink"]).pack(side="left", padx=(dp(8), dp(20)), ipady=dp(4))
+
+        tk.Label(row, text="区间", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small()).pack(side="left")
+        self.var_scheme = tk.StringVar(value="按年四档")
+        ttk.Combobox(row, textvariable=self.var_scheme, state="readonly", width=10,
+                     values=["按年四档", "按月六档"], style="D.TCombobox").pack(
+            side="left", padx=(dp(8), dp(20)))
+
+        tk.Label(row, text="余额方向", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small()).pack(side="left")
+        self.var_side = tk.StringVar(value="自动判断")
+        ttk.Combobox(row, textvariable=self.var_side, state="readonly", width=10,
+                     values=["自动判断", "借方余额", "贷方余额"], style="D.TCombobox").pack(
+            side="left", padx=(dp(8), dp(16)))
+        tk.Label(row, text="按科目名称区分应收 / 应付", bg=C["canvas"],
+                 fg=C["charcoal"], font=self.fonts.caption()).pack(side="left")
+
+        sep = tk.Frame(opt.body, bg=C["hairline"], height=max(1, dp(1)))
+        sep.pack(fill="x", pady=(dp(14), dp(12)))
+
+        row4 = tk.Frame(opt.body, bg=C["canvas"])
+        row4.pack(fill="x")
+        tk.Label(row4, text="期初余额", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small()).pack(side="left")
+        self.var_opening = tk.StringVar(value="oldest")
+        ttk.Radiobutton(row4, text="无上期表：归最老一档并标记", value="oldest",
+                        variable=self.var_opening, style="D.TRadiobutton").pack(
+            side="left", padx=(dp(8), dp(20)))
+        ttk.Radiobutton(row4, text="有上期账龄表：按档位结转", value="carry",
+                        variable=self.var_opening, style="D.TRadiobutton").pack(side="left")
+
+        row5 = tk.Frame(opt.body, bg=C["canvas"])
+        row5.pack(fill="x", pady=(dp(10), dp(0)))
+        tk.Label(row5, text="上期表", bg=C["canvas"], fg=C["charcoal"],
+                 font=self.fonts.small()).pack(side="left")
+        self.var_prev = tk.StringVar()
+        tk.Entry(row5, textvariable=self.var_prev, relief="flat", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small(), width=32, highlightthickness=1,
+                 highlightbackground=C["divider"], highlightcolor=C["primary"],
+                 insertbackground=C["ink"]).pack(side="left", padx=(dp(8), dp(10)), ipady=dp(4))
+        PillButton(row5, "选择…", self.choose_previous, "outline", self.fonts, 32)
+        tk.Label(row5, text="上期基准日", bg=C["canvas"], fg=C["charcoal"],
+                 font=self.fonts.small()).pack(side="left", padx=(dp(18), dp(8)))
+        self.var_prev_base = tk.StringVar(value=f"{datetime.now().year - 1}-12-31")
+        tk.Entry(row5, textvariable=self.var_prev_base, relief="flat", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small(), width=10, highlightthickness=1,
+                 highlightbackground=C["divider"], highlightcolor=C["primary"],
+                 insertbackground=C["ink"]).pack(side="left", ipady=dp(4))
+
+        tk.Label(opt.body, text="上期表默认读第一个工作表、第 1 行表头；需要一个往来单位列，"
+                                "以及与本期间同名的金额列",
+                 bg=C["canvas"], fg=C["charcoal"], font=self.fonts.caption()).pack(
+            anchor="w", pady=(dp(8), dp(0)))
+
+        self.btn_run = PillButton(actions, "开始划分账龄", self.run, "primary", self.fonts, 40)
+        self.btn_open = PillButton(actions, "打开结果所在文件夹", self.app.open_result_dir, "outline",
+                                   self.fonts, 40)
+        self.btn_open.set_enabled(False)
+        self.progress = ttk.Progressbar(actions, mode="indeterminate", length=dp(160),
+                                        style="D.Horizontal.TProgressbar")
+        self.progress.pack(side="left", padx=(dp(16), 0))
+
+    def choose_previous(self):
+        from tkinter import filedialog
+        path = filedialog.askopenfilename(
+            title="选择上期账龄表",
+            filetypes=[("Excel 文件", "*.xlsx *.xls *.xlsm"), ("所有文件", "*.*")])
+        if path:
+            self.var_prev.set(path)
+
+    def run(self):
+        from engine.textutil import parse_date
+
+        if not self.file_card.is_ready():
+            self.app.alert("请先选择往来明细账并读取表头。")
+            return
+
+        base = parse_date(self.var_base.get().strip(), None)
+        if base is None:
+            self.app.alert("基准日格式不对", "请按 2025-12-31 的格式填写基准日。")
+            return
+
+        scheme = "month" if self.var_scheme.get().startswith("按月") else "year"
+        side = {"自动判断": "auto", "借方余额": "debit", "贷方余额": "credit"}.get(
+            self.var_side.get(), "auto")
+        previous = None
+        prev_base = None
+        if self.var_opening.get() == "carry":
+            prev_path = self.var_prev.get().strip()
+            if not prev_path:
+                self.app.alert("缺少上期账龄表", "选择了按上期表结转，请先选择上期账龄表。")
+                return
+            prev_base = parse_date(self.var_prev_base.get().strip(), None)
+            if prev_base is None:
+                self.app.alert("上期基准日格式不对", "请按 2024-12-31 的格式填写。")
+                return
+            try:
+                sheets = tableio.list_sheets(prev_path)
+                if not sheets:
+                    self.app.alert("上期表读不了", "文件里没有可读的工作表。")
+                    return
+                previous, warns = aging.load_previous(
+                    prev_path, sheets[0], 1, aging.SCHEMES.get(scheme, aging.YEAR_BUCKETS))
+            except TableError as exc:
+                self.app.alert("上期表读不了", str(exc))
+                return
+            for warn in warns:
+                self.log("！ " + warn)
+            if not previous:
+                self.log("！ 上期表没有读到可用数据，期初将按「归入最老一档」处理。")
+
+        options = aging.Options(base_date=base, scheme=scheme, side=side,
+                                opening=self.var_opening.get(), prev_base=prev_base)
+        args = dict(path=self.file_card.path, sheet=self.file_card.var_sheet.get(),
+                    header_row=int(self.file_card.var_header.get()),
+                    mapping=self.file_card.mapping(), options=options, previous=previous)
+
+        def task():
+            return aging.run(**args)
+
+        self.app.run_async(task, self.on_done, self.btn_run, self.progress)
+
+    def on_done(self, result):
+        self.app.result_dir = result.output_path.parent if result.output_path else None
+        self.btn_open.set_enabled(True)
+        self.app.last_stats = {"功能": "账龄自动划分", **result.stats}
+        self.log(f"已生成：{result.output_path}")
+        self.log(f"读取 {result.stats['input_rows']} 行，{result.stats['groups']} 个单位，"
+                 f"期末余额 {result.stats['balance']}，未核销 {result.stats['detail']} 笔。")
+        for msg in result.messages:
+            self.log("！ " + msg)
+        self.app.alert("划分完成", f"结果已保存到：\n{result.output_path}")
+
+
 # ---------------------------------------------------------------- 应用
 
 class App:
@@ -1107,6 +1285,7 @@ class App:
         self.pages["home"] = HomePage(self.content, self)
         self.pages["counterparty"] = CounterpartyPage(self.content, self)
         self.pages["bank"] = BankPage(self.content, self)
+        self.pages["aging"] = AgingPage(self.content, self)
         for page in self.pages.values():
             page.frame.place(relx=0, rely=0, relwidth=1, relheight=1)
 
@@ -1305,6 +1484,18 @@ def selftest() -> int:
         for warn in res2.warnings:
             say(" !", warn)
         say("  输出：", res2.output_path)
+
+        aging_file = sample_dir / "样例_往来明细账.xlsx"
+        if aging_file.exists():
+            import datetime as _dt
+            a_table = tableio.read_table(str(aging_file), "往来明细账", 1)
+            a_map = tableio.guess_mapping(a_table.headers, "aging")
+            a_res = aging.run(str(aging_file), "往来明细账", 1, a_map,
+                              aging.Options(base_date=_dt.date(2025, 12, 31)))
+            say("账龄结果：", a_res.stats)
+            for msg in a_res.messages:
+                say("  ", msg)
+            say("  输出：", a_res.output_path)
         code = 0
     except Exception as exc:  # noqa: BLE001
         say("自检失败：", exc)

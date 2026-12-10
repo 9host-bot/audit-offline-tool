@@ -79,7 +79,8 @@ FIELDS = {
     ),
     "party": (
         "往来单位", "journal",
-        ["往来单位", "对方单位", "单位名称", "客户名称", "供应商名称", "对方名称", "往来客户"],
+        ["往来单位", "对方单位", "单位名称", "客户名称", "供应商名称", "对方名称", "往来客户",
+         "客户", "供应商", "客商名称", "客商", "往来户", "核算单位", "往来单位名称"],
         False,
     ),
     # ---- 银行流水
@@ -141,11 +142,15 @@ FIELD_ORDER = {
                 "direction", "amount", "fc_debit", "fc_credit", "fc_direction", "fc_amount", "party"],
     "bank": ["b_date", "b_summary", "b_outflow", "b_inflow", "b_direction", "b_amount",
              "b_counterparty", "b_serial", "b_time", "b_type"],
+    # 账龄复用序时账的字段，只是顺序和必需项不同
+    "aging": ["date", "voucher", "party", "account", "summary", "debit", "credit"],
 }
 
 REQUIRED = {
     "journal": ["date", "summary", "account"],
     "bank": ["b_date", "b_summary"],
+    # 账龄：日期用于算账龄，往来单位用于分组，科目用于判断余额方向
+    "aging": ["date", "party", "account"],
 }
 
 
