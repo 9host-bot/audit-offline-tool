@@ -486,7 +486,7 @@ class NavBar:
             self.links[key] = (text, line)
 
         if on_about is not None:
-            about = tk.Label(right, text="关于", bg=C["nav"], fg=C["charcoal"],
+            about = tk.Label(right, text="关于", bg=C["nav"], fg=C["on_primary"],
                              font=fonts.nav(), cursor="hand2")
             about.pack(side="left", padx=(dp(30), dp(0)))
             about.bind("<Button-1>", lambda _e: on_about())
