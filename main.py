@@ -473,7 +473,7 @@ class NavBar:
 
         right = tk.Frame(self.frame, bg=C["nav"])
         right.pack(side="right", padx=(dp(0), dp(32)))
-        for key, label in (("home", "工具箱"), ("counterparty", "对方科目生成"),
+        for key, label in (("home", "首页"), ("counterparty", "对方科目生成"),
                    ("bank", "银行流水核对"), ("aging", "账龄自动划分")):
             holder = tk.Frame(right, bg=C["nav"])
             holder.pack(side="left", padx=(dp(26), dp(0)))
