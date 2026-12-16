@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 APP_NAME = "审计离线工具箱"
-APP_VERSION = "1.8.0"
+APP_VERSION = "1.9.0"
 BRAND_LINE = "本软件是免费的，如果你花钱了就被骗了"
 FOOTER_NOTE = "纯本地运行 · 不联网 · 原始文件只读"
 REPO_URL = "https://github.com/9host-bot/audit-offline-tool"
@@ -32,7 +32,7 @@ else:
     APP_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP_DIR))
 
-from engine import aging, bank, counterparty, tableio  # noqa: E402
+from engine import aging, bank, confirmation, counterparty, tableio  # noqa: E402
 
 RES_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "assets"
 FONT_DIR = RES_DIR / "fonts"
@@ -474,7 +474,8 @@ class NavBar:
         right = tk.Frame(self.frame, bg=C["nav"])
         right.pack(side="right", padx=(dp(0), dp(32)))
         for key, label in (("home", "首页"), ("counterparty", "对方科目生成"),
-                   ("bank", "银行流水核对"), ("aging", "账龄自动划分")):
+                   ("bank", "银行流水核对"), ("aging", "账龄自动划分"),
+                   ("confirmation", "银行询证函")):
             holder = tk.Frame(right, bg=C["nav"])
             holder.pack(side="left", padx=(dp(26), dp(0)))
             text = tk.Label(holder, text=label, bg=C["nav"], fg=C["muted"],
@@ -826,10 +827,10 @@ class HomePage(Page):
         hero.pack(fill="x")
         hero.columnconfigure(0, weight=1)
         inner = tk.Frame(hero, bg=C["nav"])
-        inner.grid(row=0, column=0, sticky="w", padx=(dp(32), dp(0)), pady=(dp(28), dp(26)))
+        inner.grid(row=0, column=0, sticky="w", padx=(dp(32), dp(0)), pady=(dp(18), dp(16)))
         tk.Label(inner, text=APP_NAME, bg=C["nav"], fg=C["on_primary"],
                  font=self.fonts.display_sm()).pack(anchor="w")
-        tk.Label(inner, text="对方科目自动生成　·　银行流水自动核对",
+        tk.Label(inner, text="对方科目自动生成　·　银行流水自动核对　·　账龄自动划分　·　银行询证函",
                  bg=C["nav"], fg=C["on_primary"], font=self.fonts.body_lg()).pack(anchor="w", pady=(dp(10), dp(0)))
         tk.Label(inner, text=FOOTER_NOTE, bg=C["nav"], fg=C["muted"],
                  font=self.fonts.small()).pack(anchor="w", pady=(dp(8), dp(0)))
@@ -838,7 +839,7 @@ class HomePage(Page):
         hero_png = asset("hero.png")
         if hero_png.exists():
             try:
-                self._hero_photo = _scaled_photo(hero, hero_png, 0.72)
+                self._hero_photo = _scaled_photo(hero, hero_png, 0.55)
                 tk.Label(hero, image=self._hero_photo, bg=C["nav"], bd=0).grid(
                     row=0, column=1, sticky="e")
             except Exception:  # noqa: BLE001
@@ -850,7 +851,7 @@ class HomePage(Page):
         body = scroll.inner
 
         title_row = tk.Frame(body, bg=C["canvas"])
-        title_row.pack(fill="x", padx=dp(32), pady=(dp(16), dp(8)))
+        title_row.pack(fill="x", padx=dp(32), pady=(dp(12), dp(6)))
         tk.Label(title_row, text="工具箱", bg=C["canvas"], fg=C["ink"],
                  font=self.fonts.heading_md()).pack(side="left")
         PillButton(title_row, "导出诊断日志", app.export_diagnostics, "outline", self.fonts, 34,
@@ -860,19 +861,25 @@ class HomePage(Page):
         cards.pack(fill="x", padx=dp(32))
         cards.columnconfigure(0, weight=1, uniform="c")
         cards.columnconfigure(1, weight=1, uniform="c")
-        cards.columnconfigure(2, weight=1, uniform="c")
+        cards.rowconfigure(0, weight=1, uniform="r")
+        cards.rowconfigure(1, weight=1, uniform="r")
 
         items = (
             ("counterparty", "对方科目自动生成",
              "按凭证配对借贷，一对多按 FIFO 拆行；借贷不平的凭证整张标出。"),
             ("bank", "银行流水自动核对",
-             "序时账与流水并排核对，证据分级；重复金额、组合、冲销、未达账项分别标注。"),
+             "序时账与流水并排核对，证据分级；重复金额、组合、冲销等分别标注。"),
             ("aging", "账龄自动划分",
              "按往来单位逐笔还原未结算金额，算到基准日的账龄。期初、红字、方向异常分开处理。"),
+            ("confirmation", "银行询证函",
+             "按银行分组生成 14 项版询证函：录入账户即出 Word，抬头、基准日、回函信息自动填。"),
         )
         for idx, (key, title, desc) in enumerate(items):
-            card = Card(cards, padding=dp(18))
-            card.frame.grid(row=0, column=idx, sticky="nsew", padx=(dp(0), dp(16)) if idx == 0 else (0, 0))
+            card = Card(cards, padding=dp(14))
+            row_i, col_i = divmod(idx, 2)
+            card.frame.grid(row=row_i, column=col_i, sticky="nsew",
+                            padx=(dp(0), dp(12)) if col_i == 0 else (dp(0), dp(0)),
+                            pady=(dp(0), dp(12)) if row_i == 0 else (dp(0), dp(0)))
             tk.Label(card.body, text=f"0{idx + 1}", bg=C["canvas"], fg=C["primary"],
                      font=self.fonts.caption()).pack(anchor="w")
             tk.Label(card.body, text=title, bg=C["canvas"], fg=C["ink"],
@@ -880,13 +887,13 @@ class HomePage(Page):
             fluid_label(card.body, desc, self.fonts.small(), C["charcoal"], inset=44).pack(
                 fill="x", anchor="w")
             holder = tk.Frame(card.body, bg=C["canvas"])
-            holder.pack(anchor="w", pady=(dp(16), dp(0)))
+            holder.pack(anchor="w", pady=(dp(10), dp(0)))
             PillButton(holder, "进入", lambda k=key: app.show(k), "primary", self.fonts, 36)
 
         band = tk.Frame(body, bg=C["green"])
-        band.pack(fill="x", pady=(dp(22), dp(0)))
+        band.pack(fill="x", pady=(dp(14), dp(0)))
         band_in = tk.Frame(band, bg=C["green"])
-        band_in.pack(fill="x", padx=dp(32), pady=dp(14))
+        band_in.pack(fill="x", padx=dp(32), pady=dp(10))
         tk.Label(band_in, text="使用约定", bg=C["green"], fg=C["ink"],
                  font=self.fonts.heading_sm()).pack(anchor="w", pady=(dp(0), dp(8)))
         for line in (
@@ -1309,6 +1316,267 @@ class AgingPage(Page):
         self.app.alert("划分完成", f"结果已保存到：\n{result.output_path}")
 
 
+class ConfirmationPage(Page):
+    eyebrow = "04 · 询证函"
+    title = "银行询证函"
+    intro = ("按银行分组生成 14 项版银行询证函：填写事务所与公司信息、录入银行账户，"
+             "每家银行一份 Word。第 1 项存款明细自动带出，其余项按策略填「无」。")
+
+    FIELDS = [
+        ("company", "公司名称", 24), ("firm", "会计师事务所", 24),
+        ("year", "年度", 6), ("base_date", "基准日", 12),
+        ("prefix", "编号前缀", 10), ("reply_address", "回函地址", 38),
+        ("contact", "联系人", 10), ("phone", "电话", 14),
+        ("postcode", "邮编", 8), ("email", "电子邮箱", 22),
+    ]
+    ACC_COLS = [
+        ("bank", "银行名称", 18), ("account_no", "银行账号", 20), ("currency", "币种", 6),
+        ("account_type", "账户类型", 8), ("balance", "余额", 12), ("rate", "利率", 7),
+        ("remark", "备注", 12),
+    ]
+
+    def __init__(self, master, app):
+        import tkinter as tk
+        from tkinter import ttk
+        super().__init__(master, app)
+        self.acc_rows: list[dict] = []
+
+        actions = tk.Frame(self.frame, bg=C["canvas"])
+        actions.pack(side="bottom", fill="x", padx=dp(32), pady=(dp(2), dp(8)))
+        self.log_wrap = self.make_log(self.frame, height=1)
+        self.log_wrap.pack(side="bottom", fill="x", padx=dp(32), pady=(dp(0), dp(10)))
+
+        scroll = ScrollBody(self.frame)
+        scroll.outer.pack(side="top", fill="both", expand=True, padx=dp(32), pady=(dp(10), dp(6)))
+        body = scroll.inner
+
+        defaults = {
+            "year": str(datetime.now().year),
+            "base_date": f"{datetime.now().year}-12-31",
+            "prefix": f"{datetime.now().year}-YH-",
+        }
+
+        # ---------- 基本信息（3 行）+ 输出与策略
+        cfg_card = Card(body, padding=dp(12))
+        cfg_card.pack(fill="x")
+        tk.Label(cfg_card.body, text="基本信息", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small()).pack(anchor="w", pady=(dp(0), dp(4)))
+        self.vars = {}
+
+        def field(row, key, label, width, default=""):
+            tk.Label(row, text=label, bg=C["canvas"], fg=C["charcoal"],
+                     font=self.fonts.caption()).pack(side="left")
+            var = tk.StringVar(value=default)
+            tk.Entry(row, textvariable=var, width=width, relief="flat", bg=C["canvas"], fg=C["ink"],
+                     font=self.fonts.caption(), highlightthickness=1,
+                     highlightbackground=C["divider"], highlightcolor=C["primary"],
+                     insertbackground=C["ink"]).pack(side="left", padx=(dp(6), dp(14)),
+                                                       ipady=dp(3))
+            self.vars[key] = var
+
+        r1 = tk.Frame(cfg_card.body, bg=C["canvas"])
+        r1.pack(fill="x", pady=dp(2))
+        field(r1, "company", "公司名称", 20)
+        field(r1, "firm", "会计师事务所", 20)
+        field(r1, "year", "年度", 5, defaults["year"])
+
+        r2 = tk.Frame(cfg_card.body, bg=C["canvas"])
+        r2.pack(fill="x", pady=dp(2))
+        field(r2, "base_date", "基准日", 11, defaults["base_date"])
+        field(r2, "prefix", "编号前缀", 9, defaults["prefix"])
+        field(r2, "reply_address", "回函地址", 26)
+
+        r3 = tk.Frame(cfg_card.body, bg=C["canvas"])
+        r3.pack(fill="x", pady=dp(2))
+        field(r3, "contact", "联系人", 9)
+        field(r3, "phone", "电话", 11)
+        field(r3, "postcode", "邮编", 6)
+        field(r3, "email", "电子邮箱", 17)
+
+        tk.Frame(cfg_card.body, bg=C["hairline"], height=max(1, dp(1))).pack(
+            fill="x", pady=(dp(8), dp(6)))
+
+        r4 = tk.Frame(cfg_card.body, bg=C["canvas"])
+        r4.pack(fill="x", pady=dp(2))
+        tk.Label(r4, text="输出目录", bg=C["canvas"], fg=C["charcoal"],
+                 font=self.fonts.caption()).pack(side="left")
+        self.var_out = tk.StringVar(value=str(Path.home() / "Documents" / "银行询证函"))
+        tk.Entry(r4, textvariable=self.var_out, relief="flat", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.caption(), highlightthickness=1,
+                 highlightbackground=C["divider"], highlightcolor=C["primary"],
+                 insertbackground=C["ink"]).pack(side="left", fill="x", expand=True,
+                                                padx=(dp(6), dp(10)), ipady=dp(3))
+        PillButton(r4, "选择…", self.choose_output, "outline", self.fonts, 30)
+
+        r5 = tk.Frame(cfg_card.body, bg=C["canvas"])
+        r5.pack(fill="x", pady=(dp(6), dp(0)))
+        tk.Label(r5, text="其余项", bg=C["canvas"], fg=C["charcoal"],
+                 font=self.fonts.caption()).pack(side="left")
+        self.var_blank = tk.StringVar(value="none")
+        ttk.Radiobutton(r5, text="第 2–14 项统一填「无」（建议，空白格银行会退）", value="none",
+                        variable=self.var_blank, style="D.TRadiobutton").pack(
+            side="left", padx=(dp(6), dp(16)))
+        ttk.Radiobutton(r5, text="留空，自己填", value="leave",
+                        variable=self.var_blank, style="D.TRadiobutton").pack(side="left")
+
+        # ---------- 银行账户
+        acc_card = Card(body, padding=dp(12))
+        acc_card.pack(fill="x", pady=(dp(10), dp(0)))
+        tk.Label(acc_card.body, text="银行账户", bg=C["canvas"], fg=C["ink"],
+                 font=self.fonts.small()).pack(anchor="w")
+        tk.Label(acc_card.body, text="同一家银行的多个账号写相同银行名称，会合并到一份函证；银行名称就是抬头。",
+                 bg=C["canvas"], fg=C["charcoal"], font=self.fonts.caption()).pack(
+            anchor="w", pady=(dp(2), dp(6)))
+        self.acc_grid = tk.Frame(acc_card.body, bg=C["canvas"])
+        self.acc_grid.pack(fill="x")
+        self._rebuild([{}])
+
+        bar = tk.Frame(acc_card.body, bg=C["canvas"])
+        bar.pack(fill="x", pady=(dp(6), dp(0)))
+        PillButton(bar, "添加一行", lambda: self._rebuild(
+            [self._row_values(r) for r in self.acc_rows] + [{}]), "outline", self.fonts, 30)
+
+        # ---------- 动作栏
+        self.btn_run = PillButton(actions, "开始生成询证函", self.run, "primary", self.fonts, 40)
+        self.btn_open = PillButton(actions, "打开输出目录", self.open_output, "outline",
+                                   self.fonts, 40)
+        self.btn_open.set_enabled(True)
+        self.progress = ttk.Progressbar(actions, mode="indeterminate", length=dp(160),
+                                        style="D.Horizontal.TProgressbar")
+        self.progress.pack(side="left", padx=(dp(16), 0))
+
+    # ---------- 账户行
+    def _row_values(self, row: dict) -> dict:
+        return {key: row[key].get().strip() for key, _, _ in self.ACC_COLS}
+
+    def _rebuild(self, data: list[dict]):
+        import tkinter as tk
+        for w in self.acc_grid.winfo_children():
+            w.destroy()
+        self.acc_rows = []
+        for ci, (_key, label, _width) in enumerate(self.ACC_COLS):
+            tk.Label(self.acc_grid, text=label, bg=C["canvas"], fg=C["charcoal"],
+                     font=self.fonts.caption()).grid(row=0, column=ci, sticky="w",
+                                                     padx=(dp(0), dp(6)), pady=(dp(0), dp(4)))
+        tk.Label(self.acc_grid, text="", bg=C["canvas"]).grid(row=0, column=len(self.ACC_COLS))
+        for values in data:
+            self._add_row(values or {})
+
+    def _add_row(self, values: dict):
+        import tkinter as tk
+        r = len(self.acc_rows) + 1
+        row = {}
+        for ci, (key, _label, width) in enumerate(self.ACC_COLS):
+            entry = tk.Entry(self.acc_grid, width=width, relief="flat", bg=C["canvas"], fg=C["ink"],
+                             font=self.fonts.caption(), highlightthickness=1,
+                             highlightbackground=C["divider"], highlightcolor=C["primary"],
+                             insertbackground=C["ink"])
+            entry.grid(row=r, column=ci, sticky="w", padx=(dp(0), dp(6)), pady=dp(2), ipady=dp(3))
+            if values.get(key):
+                entry.insert(0, values[key])
+            elif key == "currency":
+                entry.insert(0, "CNY")
+            elif key == "account_type":
+                entry.insert(0, "基本户")
+            row[key] = entry
+        idx = len(self.acc_rows)
+        remove = tk.Label(self.acc_grid, text="×", bg=C["canvas"], fg=C["charcoal"],
+                          font=self.fonts.small(), cursor="hand2", padx=dp(4))
+        remove.grid(row=r, column=len(self.ACC_COLS), sticky="w")
+        remove.bind("<Button-1>", lambda _e, i=idx: self._remove_row(i))
+        self.acc_rows.append(row)
+
+    def _remove_row(self, idx: int):
+        data = [self._row_values(row) for row in self.acc_rows]
+        if 0 <= idx < len(data):
+            data.pop(idx)
+        if not data:
+            data = [{}]
+        self._rebuild(data)
+
+    def choose_output(self):
+        from tkinter import filedialog
+        folder = filedialog.askdirectory(title="选择输出目录")
+        if folder:
+            self.var_out.set(folder)
+
+    def open_output(self):
+        d = self.var_out.get().strip()
+        if d and Path(d).is_dir():
+            os.startfile(d)  # noqa: S606
+        else:
+            self.app.alert("目录不存在", d or "请先选择输出目录。")
+
+    # ---------- 生成
+    def run(self):
+        from decimal import Decimal, InvalidOperation
+
+        from engine.textutil import parse_date
+
+        cfg = {k: v.get().strip() for k, v in self.vars.items()}
+        if not cfg["company"] or not cfg["firm"]:
+            self.app.alert("缺少必填项", "公司名称和会计师事务所名称必须填写。")
+            return
+        try:
+            year = int(cfg["year"])
+        except ValueError:
+            self.app.alert("年度格式不对", "请填写四位年份，如 2025。")
+            return
+        base = parse_date(cfg["base_date"], year)
+        if base is None:
+            self.app.alert("基准日格式不对", "请按 2025-12-31 的格式填写。")
+            return
+
+        accounts = []
+        for row in self.acc_rows:
+            v = self._row_values(row)
+            if not v["bank"] and not v["account_no"]:
+                continue
+            if not v["bank"] or not v["account_no"]:
+                self.app.alert("账户行不完整", "每一行都需要银行名称和银行账号；空行请删除。")
+                return
+            try:
+                balance = Decimal(v["balance"].replace(",", "")) if v["balance"] else Decimal("0")
+            except InvalidOperation:
+                self.app.alert("余额不是数字", f"「{v['bank']}」账号 {v['account_no']} 的余额：{v['balance']}")
+                return
+            accounts.append(confirmation.Account(
+                bank=v["bank"], account_no=v["account_no"], currency=v["currency"] or "CNY",
+                account_type=v["account_type"] or "基本户", balance=balance,
+                rate=v["rate"], remark=v["remark"]))
+        if not accounts:
+            self.app.alert("还没有银行账户", "至少录入一行：银行名称 + 账号。")
+            return
+
+        out_dir = self.var_out.get().strip()
+        if not out_dir:
+            self.app.alert("请选择输出目录")
+            return
+
+        config = confirmation.Config(
+            company=cfg["company"], firm=cfg["firm"], year=year, base_date=base,
+            reply_address=cfg["reply_address"], contact=cfg["contact"], phone=cfg["phone"],
+            postcode=cfg["postcode"], email=cfg["email"], prefix=cfg["prefix"],
+            blank_policy=self.var_blank.get())
+
+        def task():
+            return confirmation.run(config, accounts, out_dir)
+
+        self.app.run_async(task, self.on_done, self.btn_run, self.progress)
+
+    def on_done(self, result):
+        self.app.result_dir = result.output_dir
+        self.app.last_stats = {"功能": "银行询证函", **result.stats}
+        self.log(f"已生成 {result.stats.get('files', 0)} 份，输出目录：{result.output_dir}")
+        for msg in result.messages:
+            self.log(msg)
+        for warn in result.warnings:
+            self.log("！ " + warn)
+        names = "\n".join(f.name for f in result.files[:6])
+        more = f"\n… 共 {len(result.files)} 份" if len(result.files) > 6 else ""
+        self.app.alert("生成完成", f"{names}{more}\n\n输出目录：{result.output_dir}")
+
+
 # ---------------------------------------------------------------- 应用
 
 class App:
@@ -1363,6 +1631,7 @@ class App:
         self.pages["counterparty"] = CounterpartyPage(self.content, self)
         self.pages["bank"] = BankPage(self.content, self)
         self.pages["aging"] = AgingPage(self.content, self)
+        self.pages["confirmation"] = ConfirmationPage(self.content, self)
         for page in self.pages.values():
             page.frame.place(relx=0, rely=0, relwidth=1, relheight=1)
 
@@ -1573,6 +1842,19 @@ def selftest() -> int:
             for msg in a_res.messages:
                 say("  ", msg)
             say("  输出：", a_res.output_path)
+
+        # 询证函：内存数据直接生成到临时目录
+        import tempfile as _tempfile
+        from decimal import Decimal as _Dec
+        cfg = confirmation.Config(company="样例公司", firm="样例会计师事务所", year=2025,
+                                  base_date=_dt.date(2025, 12, 31), reply_address="样例回函地址",
+                                  contact="张三", phone="010-00000000", postcode="100000",
+                                  email="confirm@example.com", prefix="2025-YH-")
+        accts = [confirmation.Account("样例银行", "6222000000000001", "CNY", "基本户",
+                                      _Dec("100000"), "0.20%", "")]
+        c_res = confirmation.run(cfg, accts, Path(_tempfile.mkdtemp()) / "yh")
+        say("询证函结果：", c_res.stats)
+        say("  输出：", c_res.files[0] if c_res.files else "（无）")
         code = 0
     except Exception as exc:  # noqa: BLE001
         say("自检失败：", exc)

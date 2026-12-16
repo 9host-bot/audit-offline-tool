@@ -2,7 +2,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Three offline utilities for auditors and accountants: **automatic contra-account generation**, **bank statement reconciliation**, and **aging analysis**.
+Four offline utilities for auditors and accountants: **automatic contra-account generation**, **bank statement reconciliation**, **aging analysis**, and **bank confirmation letters**.
 
 Runs entirely offline — no network calls, no ledger data ever leaves the machine. Source workbooks are opened read-only; results are written to a new file.
 
@@ -50,6 +50,17 @@ and ages each of them against a base date.
 
 ![Aging analysis](docs/images/preview-aging.png)
 
+### Bank confirmation
+
+Generates a 14-item bank confirmation letter (Word `.docx`) per bank from a short account list.
+
+- Enter company and audit-firm details once: year, base date, reference prefix, reply address, contact, phone, postcode, email
+- Enter bank accounts: bank name, account no., currency, account type, balance, rate, remark — accounts sharing the same bank name are grouped into one letter
+- Item 1 (bank deposits) is filled from the account rows; items 2–14 are filled with "无" (none) by default or left blank for manual completion
+- Numbering runs prefix + sequence; one `.docx` per bank, no Microsoft Office required
+
+![Bank confirmation](docs/images/preview-confirmation.png)
+
 ## Usage
 
 ### Run the executable
@@ -85,6 +96,10 @@ Results are written to the same folder as the source workbook:
 <original name>_对方科目结果.xlsx        contra-account result
 <original name>_银行流水核对结果.xlsx     reconciliation result
 <original name>_账龄分析结果.xlsx        aging analysis result
+```
+Bank confirmations are written per bank into the output folder:
+```
+<bank name>-银行询证函.docx              bank confirmation (14-item format)
 ```
 
 If a file with that name already exists, a numeric suffix is appended. **The source file is never modified, and previous results are never overwritten.**
@@ -129,6 +144,7 @@ engine/
   counterparty.py       Contra-account generation
   bank.py               Bank statement reconciliation
   aging.py              Aging analysis
+  confirmation.py       Bank confirmation letter generation
 tests/
   make_samples.py       Generates the sample workbooks
   test_edge.py          Edge cases: header not on row 1, textual amounts, red ink, many-to-many
