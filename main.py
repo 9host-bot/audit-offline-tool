@@ -1320,7 +1320,7 @@ class ConfirmationPage(Page):
     eyebrow = "04 · 询证函"
     title = "银行询证函"
     intro = ("按银行分组生成 14 项版银行询证函：填写事务所与公司信息、录入银行账户，"
-             "每家银行一份 Word。第 1 项存款明细自动带出，其余项按策略填「无」。")
+             "每家银行一份 Word。第 1 项存款明细自动带出，第 2–14 项统一填「无」。")
 
     FIELDS = [
         ("company", "公司名称", 24), ("firm", "会计师事务所", 24),
@@ -1407,17 +1407,6 @@ class ConfirmationPage(Page):
                  insertbackground=C["ink"]).pack(side="left", fill="x", expand=True,
                                                 padx=(dp(6), dp(10)), ipady=dp(3))
         PillButton(r4, "选择…", self.choose_output, "outline", self.fonts, 30)
-
-        r5 = tk.Frame(cfg_card.body, bg=C["canvas"])
-        r5.pack(fill="x", pady=(dp(6), dp(0)))
-        tk.Label(r5, text="其余项", bg=C["canvas"], fg=C["charcoal"],
-                 font=self.fonts.caption()).pack(side="left")
-        self.var_blank = tk.StringVar(value="none")
-        ttk.Radiobutton(r5, text="第 2–14 项统一填「无」（建议，空白格银行会退）", value="none",
-                        variable=self.var_blank, style="D.TRadiobutton").pack(
-            side="left", padx=(dp(6), dp(16)))
-        ttk.Radiobutton(r5, text="留空，自己填", value="leave",
-                        variable=self.var_blank, style="D.TRadiobutton").pack(side="left")
 
         # ---------- 银行账户
         acc_card = Card(body, padding=dp(12))
@@ -1557,7 +1546,7 @@ class ConfirmationPage(Page):
             company=cfg["company"], firm=cfg["firm"], year=year, base_date=base,
             reply_address=cfg["reply_address"], contact=cfg["contact"], phone=cfg["phone"],
             postcode=cfg["postcode"], email=cfg["email"], prefix=cfg["prefix"],
-            blank_policy=self.var_blank.get())
+            blank_policy="none")
 
         def task():
             return confirmation.run(config, accounts, out_dir)

@@ -56,7 +56,7 @@ Generates a 14-item bank confirmation letter (Word `.docx`) per bank from a shor
 
 - Enter company and audit-firm details once: year, base date, reference prefix, reply address, contact, phone, postcode, email
 - Enter bank accounts: bank name, account no., currency, account type, balance, rate, remark — accounts sharing the same bank name are grouped into one letter
-- Item 1 (bank deposits) is filled from the account rows; items 2–14 are filled with "无" (none) by default or left blank for manual completion
+- Item 1 (bank deposits) is filled from the account rows; items 2–14 are always filled with "无" (none) — edit the document afterwards if a bank has any
 - Numbering runs prefix + sequence; one `.docx` per bank, no Microsoft Office required
 
 ![Bank confirmation](docs/images/preview-confirmation.png)
