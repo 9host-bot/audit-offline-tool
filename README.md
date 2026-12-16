@@ -65,9 +65,9 @@ Generates a 14-item bank confirmation letter (Word `.docx`) per bank from a shor
 
 ### Run the executable
 
-Download `AuditOfflineTool-v1.8.0.exe` from [Releases](../../releases) and double-click it.
+Download `AuditOfflineTool-v1.9.0.exe` from [Releases](../../releases) and double-click it.
 
-- Single file, 39 MB — no Python installation, no fonts to install
+- Single file, 40 MB — no Python installation, no fonts to install
 - Windows 10 / 11, scales automatically with the display DPI
 - Reads `.xlsx` and `.xls`
 
