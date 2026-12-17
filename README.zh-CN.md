@@ -73,7 +73,7 @@
 ### 从源码运行
 
 ```bash
-pip install openpyxl xlrd pillow
+pip install openpyxl xlrd pillow python-docx
 python main.py
 ```
 
@@ -85,7 +85,7 @@ python main.py
 python main.py --selftest
 ```
 
-会用 `样例数据/` 里的样例账跑一遍两个引擎，结果写到 `自检结果.txt`。
+会用 `样例数据/` 里的样例账跑一遍全部功能（对方科目、银行流水、账龄、询证函），结果写到 `自检结果.txt`。
 
 ## 输出说明
 
@@ -103,7 +103,7 @@ python main.py --selftest
 
 同名文件已存在时自动加序号，**不会覆盖原文件，也不会覆盖上一次的结果**。
 
-每份结果含：
+对方科目与银行流水的结果含：
 
 | 工作表 | 内容 |
 |---|---|
@@ -114,16 +114,22 @@ python main.py --selftest
 
 行的配色：浅蓝=借方，浅红=错误，浅黄=组级一致，橙色=异常。
 
+账龄分析结果使用单独的工作表：汇总说明、账龄汇总表（科目/单位 × 各区间）、账龄明细（可追溯到原始行）、方向异常、需人工确认。
+
+银行询证函每家银行输出一份 `.docx`（14 项格式），写到输出目录，可直接打印盖章。
+
 ## 构建
 
 ```bash
-pip install openpyxl xlrd pillow pyinstaller
+pip install openpyxl xlrd pillow python-docx pyinstaller
 python -m PyInstaller --noconfirm --onefile --windowed \
   --name "审计离线工具箱" \
   --icon assets/icon.ico \
+  --version-file version_info.txt \
   --add-data "assets/hero.png;assets" \
   --add-data "assets/icon.ico;assets" \
   --add-data "assets/fonts;assets/fonts" \
+  --collect-data docx \
   --hidden-import PIL.Image --hidden-import PIL.ImageDraw --hidden-import PIL.PngImagePlugin \
   main.py
 ```
@@ -134,17 +140,21 @@ python -m PyInstaller --noconfirm --onefile --windowed \
 ## 项目结构
 
 ```
-main.py                界面（tkinter）：首页 / 对方科目 / 银行流水
+main.py                界面（tkinter）：首页 / 对方科目 / 银行流水 / 账龄 / 银行询证函 / 关于
 engine/
   textutil.py          金额、日期、方向解析，摘要相似度、公司名归一
   tableio.py           读表、表头识别、字段自动匹配、带配色写出
   counterparty.py      对方科目生成
   bank.py              银行流水核对
+  aging.py             账龄自动划分
+  confirmation.py      银行询证函生成
 tests/
   make_samples.py      生成样例账
   test_edge.py         边界情况（表头不在首行、文本金额、红字、多借多贷）
   test_rules.py        期次消歧、摘要内日期、组合核对
   test_nn.py           N:N 唯一组合与借贷不平诊断
+  make_aging_samples.py 生成往来明细账样例
+version_info.txt       exe 的版本资源（产品名、版本号、版权）
 assets/
   hero.png             首页配图
   icon.ico             程序图标（7 个尺寸）

@@ -74,7 +74,7 @@ Download `AuditOfflineTool-v1.9.0.exe` from [Releases](../../releases) and doubl
 ### Run from source
 
 ```bash
-pip install openpyxl xlrd pillow
+pip install openpyxl xlrd pillow python-docx
 python main.py
 ```
 
@@ -86,7 +86,7 @@ Requires Python 3.10 or later.
 python main.py --selftest
 ```
 
-Runs both engines against the sample workbooks in `样例数据/` and writes the log to `自检结果.txt`.
+Runs all four tools against the sample workbooks in `样例数据/` and writes the log to `自检结果.txt`.
 
 ## Output
 
@@ -104,7 +104,7 @@ Bank confirmations are written per bank into the output folder:
 
 If a file with that name already exists, a numeric suffix is appended. **The source file is never modified, and previous results are never overwritten.**
 
-Each result workbook contains:
+Each contra-account or bank-reconciliation result workbook contains:
 
 | Sheet | Content |
 |---|---|
@@ -118,16 +118,20 @@ Row colours: light blue = debit side, light red = error, light yellow = group-le
 The aging result uses its own sheets: a summary matrix (counterparty × bucket), item-level detail
 traceable to the source row, a direction-anomaly sheet, and a manual-review sheet.
 
+Each bank confirmation is a standalone `.docx` (14-item format) written to the output folder — ready to print and stamp.
+
 ## Build
 
 ```bash
-pip install openpyxl xlrd pillow pyinstaller
+pip install openpyxl xlrd pillow python-docx pyinstaller
 python -m PyInstaller --noconfirm --onefile --windowed \
   --name "审计离线工具箱" \
   --icon assets/icon.ico \
+  --version-file version_info.txt \
   --add-data "assets/hero.png;assets" \
   --add-data "assets/icon.ico;assets" \
   --add-data "assets/fonts;assets/fonts" \
+  --collect-data docx \
   --hidden-import PIL.Image --hidden-import PIL.ImageDraw --hidden-import PIL.PngImagePlugin \
   main.py
 ```
@@ -137,7 +141,7 @@ The icon can be regenerated with `python make_icon.py` — sizes 16/24/32/48/64 
 ## Project layout
 
 ```
-main.py                 UI (tkinter): home / contra account / bank statement
+main.py                 UI (tkinter): home / contra account / bank statement / aging / confirmation / about
 engine/
   textutil.py           Amount, date and direction parsing; summary similarity; name normalisation
   tableio.py            Workbook reading, header detection, field auto-mapping, styled output
@@ -151,6 +155,7 @@ tests/
   test_rules.py         Sequence disambiguation, dates inside summaries, combination matching
   test_nn.py            N:N unique combinations and unbalanced-voucher diagnostics
   make_aging_samples.py Generates the receivables ledger sample
+version_info.txt        Windows file-version resource (product name, version, copyright)
 assets/
   hero.png              Home page artwork
   icon.ico              Application icon (7 sizes)
